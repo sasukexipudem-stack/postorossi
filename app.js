@@ -8,7 +8,7 @@
 const KEY = 'postorossi:v1';
 const PAGAMENTOS = ['Dinheiro', 'PIX', 'Débito', 'Crédito', 'A prazo'];
 const CATEGORIAS = ['Óleo', 'Filtro de óleo', 'Filtro de ar', 'Filtro de combustível', 'Filtro de cabine',
-  'Aditivo', 'Lavagem', 'Serviço', 'Conveniência', 'Outros'];
+  'Filtro hidráulico', 'Filtro de água', 'Secador de ar', 'Aditivo', 'Lavagem', 'Serviço', 'Conveniência', 'Outros'];
 const STATUS_LAV = [
   ['aguardando', 'Aguardando', 'amber'],
   ['lavando', 'Lavando', 'blue'],
@@ -781,7 +781,7 @@ function viewProdutos() {
   const t = norm(prodFiltro.q).trim().split(/\s+/).filter(Boolean);
   const lista = DB.produtos.filter(p => (!prodFiltro.cat || p.categoria === prodFiltro.cat) &&
     t.every(w => norm(textoBusca(p)).includes(w))).sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nome.localeCompare(b.nome));
-  const cats = CATEGORIAS.filter(c => DB.produtos.some(p => p.categoria === c));
+  const cats = [...new Set([...CATEGORIAS, ...DB.produtos.map(p => p.categoria)])].filter(c => DB.produtos.some(p => p.categoria === c));
   const baixos = DB.produtos.filter(p => typeof p.estoque === 'number' && p.estoque <= 2).length;
 
   V.innerHTML = `
@@ -817,7 +817,7 @@ function modalProduto(p, onSave) {
   openModal(`<h2>${novo ? 'Novo produto' : 'Editar produto'}</h2>
     <div class="form-grid">
       <label class="field full">Nome<input name="nome" type="text" value="${esc(p.nome)}"></label>
-      <label class="field">Categoria<select name="categoria">${opts(CATEGORIAS.map(c => [c, c]), p.categoria)}</select></label>
+      <label class="field">Categoria<select name="categoria">${opts([...new Set([...CATEGORIAS, p.categoria])].map(c => [c, c]), p.categoria)}</select></label>
       <label class="field">Preço de venda (R$)<input name="preco" type="number" step="0.01" inputmode="decimal" value="${p.preco}"></label>
       <label class="field">Marca<input name="marca" type="text" value="${esc(p.marca)}"></label>
       <label class="field">Código / Referência<input name="codigo" type="text" value="${esc(p.codigo)}"></label>

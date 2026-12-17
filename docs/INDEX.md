@@ -43,6 +43,11 @@ Regras:
 `#lavagem` (registro + quadro de status) · `#notas` e `#notas/<id>` · `#produtos` · `#veiculos` ·
 `#relatorio` (copiar texto, CSV, imprimir) · `#config` (backup JSON, exemplos) · `#mais` (menu do celular).
 
+## Importação de estoque
+`dados/` (fora do git, tem dados do posto): `estoque_posto_rossi_v3.json` (óleos e filtros lidos das fotos, com
+`aplicacao_na_caixa` útil para cadastrar veículos) e `importar_estoque_v3.sql` (ids `imp-oleo-*`/`imp-filtro-*`, reexecutável).
+Preço e estoque vieram vazios (preço 0, estoque null).
+
 ## Publicação
 Repositório `sasukexipudem-stack/postorossi` (público), GitHub Pages da branch `main`:
 https://sasukexipudem-stack.github.io/postorossi/ — todo `git push` atualiza o site em ~1 min.
