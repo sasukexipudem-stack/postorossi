@@ -51,7 +51,7 @@ Preço e estoque vieram vazios (preço 0, estoque null).
 
 Aplicações (veículos): `dados/tecfil_aplicacoes.json` vem do catálogo público catalogo.tecfil.com.br
 (`/numero-ref/{COD}?tr=REFERENCIA` converte código de outra marca → Tecfil; `/numero-ref/{COD}?pagina=N` lista
-aplicações). Script de coleta: `consultar.js` (cheerio, 1 req/s; estava no scratchpad da sessão). Gera
+aplicações). Script de coleta: `consultar.js` (cheerio, 1 req/s; cópia em `dados/consultar.js`). Gera
 `importar_veiculos_tecfil.sql` (2.819 veículos, ids `tec-*`, `conferido=false`, `fonte="Catálogo Tecfil (código X)"`,
 `obs` avisa quando o filtro do catálogo foi trocado pelo equivalente em estoque; também grava o código Tecfil em
 `produtos.equivalentes`) e `revisao_veiculos_tecfil.csv` (planilha para o usuário). Gravado em 17/12/2026.
