@@ -13,8 +13,8 @@ const SB_CFG = window.POSTO_SUPABASE || {};
 
 // Colunas de cada tabela e seus valores padrão (nomes do banco, snake_case).
 const TABELAS = {
-  produtos: { id: '', nome: '', categoria: 'Outros', marca: '', codigo: '', preco: 0, estoque: null, unidade: 'un', exemplo: false },
-  veiculos: { id: '', marca: '', modelo: '', motor: '', anos: '', filtro_oleo: '', oleo: '', litros: 0, filtro_ar: '', filtro_comb: '', obs: '', exemplo: false },
+  produtos: { id: '', nome: '', categoria: 'Outros', marca: '', codigo: '', equivalentes: '', preco: 0, estoque: null, unidade: 'un', exemplo: false },
+  veiculos: { id: '', marca: '', modelo: '', motor: '', anos: '', filtro_oleo: '', oleo: '', litros: 0, filtro_ar: '', filtro_comb: '', obs: '', conferido: true, fonte: '', exemplo: false },
   clientes: { id: '', nome: '', telefone: '', documento: '', obs: '', exemplo: false },
   atendimentos: { id: '', tipo: 'troca', data: null, hora: '', placa: '', veiculo_id: '', veiculo_nome: '', km: '', cliente_nome: '', cliente_id: '', pagamento: '', itens: [], total: 0, status: null, hora_entrega: null, obs: '' },
   movimentos: { id: '', cliente_id: '', tipo: 'nota', data: null, valor: 0, numero: '', descricao: '', forma: '', recebido_por: '', atendimento_id: '', exemplo: false },

@@ -23,14 +23,16 @@ Objeto `DB` em memória, copiado em `localStorage` (`postorossi:v1`). Com Supaba
 No banco as colunas são snake_case (`TABELAS` em sync.js); no app camelCase. Acesso: só `authenticated`
 (cadastro público desligado; login único do posto criado no painel). Sair apaga a cópia local.
 
-- `produtos` {id, nome, categoria, marca, codigo, preco, estoque (null = não controla), unidade}
-- `veiculos` {id, marca, modelo, motor, anos, filtroOleo, oleo, litros, filtroAr, filtroComb, obs} — ids de produtos
+- `produtos` {id, nome, categoria, marca, codigo, equivalentes (códigos de outras marcas, separados por vírgula), preco, estoque (null = não controla), unidade}
+- `veiculos` {id, marca, modelo, motor, anos (texto: "2013-2019", "2015 em diante"), filtroOleo, oleo, litros, filtroAr, filtroComb, obs, conferido, fonte} — ids de produtos. `conferido=false` = aplicação cadastrada pelo Claude a partir de catálogo, aguardando confirmação.
 - `atendimentos` {id, tipo 'troca'|'lavagem', data, hora, placa, veiculoId, veiculoNome, km, clienteNome, clienteId, pagamento, itens[{produtoId,nome,qtd,preco}], total, status (lavagem)}
 - `clientes` {id, nome, telefone, documento, obs}
 - `movimentos` {id, clienteId, tipo 'nota'|'pagamento', data, valor, numero, descricao, forma, recebidoPor, atendimentoId}
 - Itens com `exemplo: true` são dados de demonstração (apagáveis em Configurações).
 
 Regras:
+- Equivalência: `equivalentesDe(p)` = mesma categoria com algum código em comum (`normCod` ignora espaço/traço/barra). `montarKit` troca o filtro do carro por um equivalente com estoque se ele estiver zerado.
+- Busca de veículo (`veiculoCombina`): palavras + ano de 4 dígitos dentro de `faixaAnos(v.anos)`.
 - `registrarAtendimento` baixa estoque e, se pagamento = "A prazo", cria nota para o cliente.
 - `excluirAtendimento` devolve estoque e apaga a nota ligada.
 - Saldo do cliente = soma das notas − soma dos pagamentos (`saldo`).

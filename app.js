@@ -110,6 +110,34 @@ const veicNome = v => v ? `${v.marca} ${v.modelo}${v.motor ? ' ' + v.motor : ''}
 const saldo = cid => sum(DB.movimentos.filter(m => m.clienteId === cid), m => m.tipo === 'nota' ? m.valor : -m.valor);
 const totalItens = itens => sum(itens, i => i.qtd * i.preco);
 const itemDe = (p, qtd = 1) => ({ produtoId: p.id, nome: p.nome, qtd, preco: p.preco });
+
+// Códigos: o código do produto + equivalentes de outras marcas ("PSL55, W712/83, PH5949").
+// Comparação ignora espaços, traços, barras e maiúsculas.
+const normCod = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const codigosDe = p => [p.codigo, ...String(p.equivalentes || '').split(/[,;\n]+/)].map(normCod).filter(Boolean);
+const textoBusca = p => `${p.nome} ${p.codigo} ${p.marca} ${p.categoria} ${p.equivalentes || ''} ${codigosDe(p).join(' ')}`;
+// Outros produtos da mesma categoria que têm algum código em comum (conversões entre marcas).
+function equivalentesDe(p) {
+  const meus = new Set(codigosDe(p));
+  if (!meus.size) return [];
+  return DB.produtos.filter(q => q.id !== p.id && q.categoria === p.categoria && codigosDe(q).some(c => meus.has(c)));
+}
+const temEstoque = (p, qtd = 1) => typeof p.estoque !== 'number' || p.estoque >= qtd;
+
+// Faixa de anos do veículo a partir do texto ("2013-2019", "2013 em diante", "2015").
+function faixaAnos(txt) {
+  const ys = (String(txt || '').match(/(19|20)\d{2}/g) || []).map(Number);
+  if (!ys.length) return null;
+  const aberto = /diante|\+|atual|>|-\s*$/i.test(txt) && ys.length === 1;
+  return [Math.min(...ys), aberto ? 9999 : Math.max(...ys)];
+}
+// Busca de veículo: palavras no texto + ano (ex.: "onix 2016") dentro da faixa.
+function veiculoCombina(v, termos) {
+  return termos.every(w => {
+    if (/^(19|20)\d{2}$/.test(w)) { const f = faixaAnos(v.anos); return !f || (+w >= f[0] && +w <= f[1]); }
+    return norm(`${v.marca} ${v.modelo} ${v.motor} ${v.anos}`).includes(w);
+  });
+}
 const temExemplos = () => ['produtos', 'veiculos', 'clientes', 'movimentos'].some(k => DB[k].some(x => x.exemplo));
 
 // Grava um atendimento (troca ou lavagem): baixa estoque e lança nota se for a prazo.
@@ -279,7 +307,7 @@ function viewInicio() {
     if (!t) return;
     const termos = t.split(/\s+/);
     const achados = DB.produtos.filter(p => {
-      const s = norm(`${p.nome} ${p.codigo} ${p.marca} ${p.categoria}`);
+      const s = norm(textoBusca(p));
       return termos.every(w => s.includes(w));
     }).sort((a, b) => a.nome.localeCompare(b.nome)).slice(0, 50);
     res.innerHTML = `<div class="card">${achados.length ? `<div class="list">${achados.map(p => `
@@ -312,7 +340,9 @@ let T = novaTroca();
 
 function montarKit(v) {
   const itens = [];
-  const fo = prod(v.filtroOleo), ol = prod(v.oleo);
+  let fo = prod(v.filtroOleo);
+  const ol = prod(v.oleo);
+  if (fo && !temEstoque(fo)) fo = equivalentesDe(fo).find(q => temEstoque(q)) || fo;
   if (fo) itens.push(itemDe(fo, 1));
   if (ol) itens.push(itemDe(ol, num(v.litros) || 1));
   return itens;
@@ -335,7 +365,7 @@ function trocaPasso1() {
       <h2>${ic('car')} Qual carro chegou?</h2>
       <div class="form-grid">
         <label class="field">Placa (opcional)<input id="placa" type="text" placeholder="ABC1D23" value="${esc(T.placa)}" style="text-transform:uppercase"></label>
-        <label class="field">Buscar modelo<input id="busca" type="search" placeholder="Ex.: gol, onix 1.0, uno fire…" autocomplete="off"></label>
+        <label class="field">Modelo e ano<input id="busca" type="search" placeholder="Ex.: onix 2016, gol 1.0, uno fire…" autocomplete="off"></label>
       </div>
       <div id="placaInfo" class="section" hidden></div>
       <div id="lista" class="list section"></div>
@@ -352,13 +382,13 @@ function trocaPasso1() {
   const busca = $('#busca'), lista = $('#lista'), placa = $('#placa'), info = $('#placaInfo');
   const desenhar = () => {
     const termos = norm(busca.value).trim().split(/\s+/).filter(Boolean);
-    const vs = DB.veiculos.filter(v => { const s = norm(`${v.marca} ${v.modelo} ${v.motor} ${v.anos}`); return termos.every(w => s.includes(w)); })
+    const vs = DB.veiculos.filter(v => veiculoCombina(v, termos))
       .sort((a, b) => veicNome(a).localeCompare(veicNome(b))).slice(0, 40);
     lista.innerHTML = vs.length ? vs.map(v => {
       const fo = prod(v.filtroOleo), ol = prod(v.oleo);
       return `<div class="item click" data-act="escolher" data-id="${v.id}">
         <div class="avatar">${esc(initials(v.marca))}</div>
-        <div class="grow"><div class="title">${esc(veicNome(v))} <span class="tiny">${esc(v.anos || '')}</span></div>
+        <div class="grow"><div class="title">${esc(veicNome(v))} <span class="tiny">${esc(v.anos || '')}</span>${v.conferido === false ? ' <span class="badge amber">a conferir</span>' : ''}</div>
         <div class="sub">${fo ? esc(fo.nome) : '<span class="badge amber">sem filtro cadastrado</span>'} · ${ol ? esc(ol.nome) + ' ' + fmtQtd(num(v.litros)) + 'L' : 'sem óleo definido'}</div></div>
         <span class="btn sm primary">Usar</span>
       </div>`;
@@ -378,7 +408,11 @@ function trocaPasso1() {
     const b = e.target.closest('[data-act]'); if (!b) return;
     if (b.dataset.act === 'escolher') escolherVeiculo(b.dataset.id);
     if (b.dataset.act === 'sem-veiculo') { T.semVeiculo = true; T.itens = []; rerender(); }
-    if (b.dataset.act === 'novo-veiculo') modalVeiculo(null, v => escolherVeiculo(v.id));
+    if (b.dataset.act === 'novo-veiculo') {
+      const ws = busca.value.trim().split(/\s+/).filter(Boolean);
+      const ano = ws.find(w => /^(19|20)\d{2}$/.test(w)) || '';
+      modalVeiculo({ novo: true, marca: '', modelo: ws.filter(w => w !== ano).join(' '), anos: ano }, v => escolherVeiculo(v.id));
+    }
   };
 }
 
@@ -397,6 +431,8 @@ function trocaPasso2() {
         <div class="sub">${v ? esc(v.anos || '') + (v.litros ? ` · capacidade ${fmtQtd(num(v.litros))} L` : '') : 'Adicione os produtos manualmente'}</div></div>
       <button class="btn sm" data-act="trocar">Trocar</button>
     </div>
+    ${v && v.conferido === false ? `<div class="notice section row between"><span><b>Aplicação a conferir.</b> Cadastrada pelo Claude${v.fonte ? ' a partir de: ' + esc(v.fonte) : ''}. Confira o filtro antes de usar.</span>
+      <button class="btn sm ok" data-act="conferir">${ic('check')} Está certo</button></div>` : ''}
     ${v && v.obs ? `<div class="notice section">${esc(v.obs)}</div>` : ''}
     ${avisos.map(a => `<div class="notice section">${a}</div>`).join('')}
 
@@ -406,7 +442,10 @@ function trocaPasso2() {
         <thead><tr><th>Produto</th><th>Qtd</th><th class="right">Unit.</th><th class="right">Subtotal</th><th></th></tr></thead>
         <tbody>${T.itens.map((i, n) => {
           const p = prod(i.produtoId);
-          return `<tr><td><b>${esc(i.nome)}</b><div class="tiny">${p ? esc(p.categoria) + (p.codigo ? ' · ' + esc(p.codigo) : '') : ''}</div></td>
+          const eqs = p ? equivalentesDe(p).filter(q => q.id !== i.produtoId) : [];
+          return `<tr><td><b>${esc(i.nome)}</b><div class="tiny">${p ? esc(p.categoria) + (p.codigo ? ' · ' + esc(p.codigo) : '') : ''} ${p ? estoqueBadge(p) : ''}</div>
+            ${eqs.length ? `<div class="row" style="margin-top:6px;gap:6px"><span class="tiny">Equivalentes:</span>${eqs.map(q =>
+              `<button class="btn sm" data-act="swap" data-n="${n}" data-id="${q.id}" title="Usar este no lugar">${esc(q.nome)} · ${money(q.preco)} ${estoqueBadge(q)}</button>`).join('')}</div>` : ''}</td>
           <td><input type="number" min="0" step="0.5" value="${i.qtd}" data-qtd="${n}"></td>
           <td class="right">${money(i.preco)}</td><td class="right"><b>${money(i.qtd * i.preco)}</b></td>
           <td class="right"><button class="btn sm ghost danger" data-act="rm" data-n="${n}" title="Remover">${ic('trash')}</button></td></tr>`;
@@ -447,6 +486,8 @@ function trocaPasso2() {
     if (act === 'trocar') { T.veiculoId = ''; T.semVeiculo = false; T.itens = []; rerender(); }
     if (act === 'rm') { T.itens.splice(+b.dataset.n, 1); rerender(); }
     if (act === 'sug') { T.itens.push(itemDe(prod(b.dataset.id))); rerender(); }
+    if (act === 'swap') { const n = +b.dataset.n; T.itens[n] = itemDe(prod(b.dataset.id), T.itens[n].qtd); rerender(); }
+    if (act === 'conferir' && v) { v.conferido = true; save(); toast('Aplicação confirmada!'); rerender(); }
     if (act === 'add') modalEscolherProduto(p => { T.itens.push(itemDe(p, p.categoria === 'Óleo' ? 1 : 1)); rerender(); });
     if (act === 'novo-cliente') modalCliente(null, c => { T.clienteId = c.id; rerender(); });
     if (act === 'cancelar') { if (confirm('Descartar esta troca?')) { T = novaTroca(); rerender(); } }
@@ -481,7 +522,7 @@ function modalEscolherProduto(onPick, categoria) {
     const q = $('#mq', m), list = $('#mlist', m);
     const draw = () => {
       const t = norm(q.value).trim().split(/\s+/).filter(Boolean);
-      const ps = DB.produtos.filter(p => (!categoria || p.categoria === categoria) && t.every(w => norm(`${p.nome} ${p.codigo} ${p.marca} ${p.categoria}`).includes(w)))
+      const ps = DB.produtos.filter(p => (!categoria || p.categoria === categoria) && t.every(w => norm(textoBusca(p)).includes(w)))
         .sort((a, b) => a.nome.localeCompare(b.nome)).slice(0, 60);
       list.innerHTML = ps.map(p => `<div class="item click" data-id="${p.id}"><div class="grow"><div class="title">${esc(p.nome)}</div>
         <div class="sub">${esc(p.categoria)}${p.codigo ? ' · ' + esc(p.codigo) : ''} ${estoqueBadge(p)}</div></div><div class="price">${money(p.preco)}</div></div>`).join('')
@@ -739,7 +780,7 @@ let prodFiltro = { q: '', cat: '' };
 function viewProdutos() {
   const t = norm(prodFiltro.q).trim().split(/\s+/).filter(Boolean);
   const lista = DB.produtos.filter(p => (!prodFiltro.cat || p.categoria === prodFiltro.cat) &&
-    t.every(w => norm(`${p.nome} ${p.codigo} ${p.marca}`).includes(w))).sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nome.localeCompare(b.nome));
+    t.every(w => norm(textoBusca(p)).includes(w))).sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nome.localeCompare(b.nome));
   const cats = CATEGORIAS.filter(c => DB.produtos.some(p => p.categoria === c));
   const baixos = DB.produtos.filter(p => typeof p.estoque === 'number' && p.estoque <= 2).length;
 
@@ -772,7 +813,7 @@ function viewProdutos() {
 
 function modalProduto(p, onSave) {
   const novo = !p;
-  p = p || { nome: '', categoria: prodFiltro.cat || 'Óleo', marca: '', codigo: '', preco: '', estoque: '', unidade: 'un' };
+  p = p || { nome: '', categoria: prodFiltro.cat || 'Óleo', marca: '', codigo: '', equivalentes: '', preco: '', estoque: '', unidade: 'un' };
   openModal(`<h2>${novo ? 'Novo produto' : 'Editar produto'}</h2>
     <div class="form-grid">
       <label class="field full">Nome<input name="nome" type="text" value="${esc(p.nome)}"></label>
@@ -780,6 +821,7 @@ function modalProduto(p, onSave) {
       <label class="field">Preço de venda (R$)<input name="preco" type="number" step="0.01" inputmode="decimal" value="${p.preco}"></label>
       <label class="field">Marca<input name="marca" type="text" value="${esc(p.marca)}"></label>
       <label class="field">Código / Referência<input name="codigo" type="text" value="${esc(p.codigo)}"></label>
+      <label class="field full">Códigos equivalentes (outras marcas)<input name="equivalentes" type="text" value="${esc(p.equivalentes || '')}" placeholder="Separe por vírgula. Ex.: código da Tecfil, Fram, Mann, Wega…"></label>
       <label class="field">Estoque<input name="estoque" type="number" step="0.5" inputmode="decimal" value="${p.estoque ?? ''}" placeholder="vazio = não controla"></label>
       <label class="field">Unidade<select name="unidade">${opts([['un', 'Unidade'], ['L', 'Litro'], ['cx', 'Caixa'], ['serv', 'Serviço']], p.unidade)}</select></label>
     </div>
@@ -807,20 +849,20 @@ function modalProduto(p, onSave) {
 let veicBusca = '';
 function viewVeiculos() {
   const t = norm(veicBusca).trim().split(/\s+/).filter(Boolean);
-  const lista = DB.veiculos.filter(v => t.every(w => norm(`${v.marca} ${v.modelo} ${v.motor} ${v.anos}`).includes(w)))
+  const lista = DB.veiculos.filter(v => veiculoCombina(v, t))
     .sort((a, b) => veicNome(a).localeCompare(veicNome(b)));
   V.innerHTML = `
     <div class="notice info">Cadastre aqui cada modelo de carro com o filtro e o óleo que ele usa. Na tela de <a href="#troca">Troca de óleo</a>, ao escolher o carro, o app já monta tudo que vai ser usado.</div>
     <div class="card section">
       <div class="row" style="flex-wrap:nowrap">
-        <input id="vq" type="search" placeholder="Buscar marca, modelo, motor…" value="${esc(veicBusca)}">
+        <input id="vq" type="search" placeholder="Buscar marca, modelo, motor, ano…" value="${esc(veicBusca)}">
         <button class="btn primary" data-act="novo">${ic('plus')} Veículo</button>
       </div>
       <div class="list section">${lista.map(v => {
         const fo = prod(v.filtroOleo), ol = prod(v.oleo), fa = prod(v.filtroAr);
         return `<div class="item click" data-edit="${v.id}">
           <div class="avatar">${esc(initials(v.marca))}</div>
-          <div class="grow"><div class="title">${esc(veicNome(v))} <span class="tiny">${esc(v.anos || '')}</span></div>
+          <div class="grow"><div class="title">${esc(veicNome(v))} <span class="tiny">${esc(v.anos || '')}</span>${v.conferido === false ? ' <span class="badge amber">a conferir</span>' : ''}</div>
           <div class="sub">${fo ? `${ic('filter').replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"')} ${esc(fo.nome)}` : '<span class="badge amber">sem filtro</span>'}
           · ${ol ? `${esc(ol.nome)} ${fmtQtd(num(v.litros))}L` : 'sem óleo'}${fa ? ' · ' + esc(fa.nome) : ''}</div></div>
           <button class="btn sm" data-usar="${v.id}">Usar na troca</button>
@@ -837,9 +879,12 @@ function viewVeiculos() {
   };
 }
 
-function modalVeiculo(v, onSave) {
-  const novo = !v;
-  v = v || { marca: '', modelo: '', motor: '', anos: '', filtroOleo: '', oleo: '', litros: '', filtroAr: '', filtroComb: '', obs: '' };
+// v = veículo existente (editar) ou { novo: true, ...campos pré-preenchidos } / null (novo).
+function modalVeiculo(atual, onSave) {
+  const novo = !atual || atual.novo;
+  let v = novo
+    ? { marca: '', modelo: '', motor: '', anos: '', filtroOleo: '', oleo: '', litros: '', filtroAr: '', filtroComb: '', obs: '', ...(atual || {}) }
+    : atual;
   openModal(`<h2>${novo ? 'Novo veículo' : 'Editar veículo'}</h2>
     <div class="form-grid">
       <label class="field">Marca<input name="marca" type="text" value="${esc(v.marca)}" placeholder="Ex.: Volkswagen"></label>
@@ -852,6 +897,7 @@ function modalVeiculo(v, onSave) {
       <label class="field">Filtro de ar<select name="filtroAr">${prodOpts('Filtro de ar', v.filtroAr)}</select></label>
       <label class="field">Filtro de combustível<select name="filtroComb">${prodOpts('Filtro de combustível', v.filtroComb)}</select></label>
       <label class="field full">Observação<input name="obs" type="text" value="${esc(v.obs)}" placeholder="Ex.: usar arruela nova no bujão"></label>
+      ${v.conferido === false ? `<p class="notice full small">Aplicação cadastrada pelo Claude${v.fonte ? ' (' + esc(v.fonte) + ')' : ''}. Ao salvar, ela fica marcada como conferida.</p>` : ''}
     </div>
     <p class="tiny">Não achou o filtro na lista? Cadastre antes em Produtos com a categoria “Filtro de óleo”.</p>
     <div class="actions">${novo ? '' : '<button class="btn danger" data-del>Excluir</button><span style="flex:1"></span>'}
@@ -865,7 +911,7 @@ function modalVeiculo(v, onSave) {
       if (!e.target.closest('[data-ok]')) return;
       const f = formData(m);
       if (!f.marca || !f.modelo) return toast('Informe marca e modelo.');
-      f.litros = num(f.litros);
+      f.litros = num(f.litros); f.conferido = true;
       if (novo) { v = { id: uid(), ...f }; DB.veiculos.push(v); } else { Object.assign(v, f); delete v.exemplo; }
       save(); closeModal(); toast('Veículo salvo!'); onSave && onSave(v);
     };

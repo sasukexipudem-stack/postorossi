@@ -306,3 +306,7 @@ td input[type=number] { width: 80px; padding: 6px 8px; }
 input[type=email], input[type=password] {
   width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; outline: none;
 }
+
+/* Ícones dentro de títulos, avatares e avisos */
+.card h2 svg, .avatar svg, .notice svg { width: 20px; height: 20px; flex-shrink: 0; }
+.notice.row { gap: 10px; }
