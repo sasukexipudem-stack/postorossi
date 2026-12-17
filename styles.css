@@ -281,3 +281,28 @@ td input[type=number] { width: 80px; padding: 6px 8px; }
   .card { box-shadow: none; border: 1px solid #ccc; }
   body { background: #fff; }
 }
+
+/* Sincronização e login */
+.sync {
+  margin-left: auto; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+  background: var(--ok-soft); color: var(--ok); white-space: nowrap;
+}
+.sync + .today { margin-left: 12px; }
+.sync.enviando { background: var(--info-soft); color: var(--info); }
+.sync.offline { background: var(--warn-soft); color: var(--warn); }
+.sync.erro { background: var(--accent-soft); color: var(--accent); }
+@media (max-width: 860px) { .sync { font-size: 11px; padding: 3px 8px; } }
+.login {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px;
+  background: linear-gradient(160deg, var(--navy), var(--navy-2) 60%, #7f1d1d);
+}
+.login-card {
+  width: 100%; max-width: 380px; background: #fff; border-radius: 20px; padding: 28px;
+  display: flex; flex-direction: column; gap: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.4);
+}
+.login-card h1 { margin: 0; font-size: 24px; }
+.login-card p { margin: -8px 0 4px; }
+.login-erro { background: var(--accent-soft); color: var(--accent); padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+input[type=email], input[type=password] {
+  width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; outline: none;
+}

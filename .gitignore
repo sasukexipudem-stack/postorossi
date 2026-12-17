@@ -1,2 +1,6 @@
 .claude/
 *.log
+node_modules/
+.env
+.env.local
+supabase/.temp/

@@ -66,7 +66,10 @@ function load() {
   DB.config = DB.config || { nome: 'Posto Rossi' };
   ['produtos', 'veiculos', 'atendimentos', 'clientes', 'movimentos'].forEach(k => { DB[k] = DB[k] || []; });
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(DB)); }
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(DB));
+  if (window.Sync) Sync.schedule();   // envia ao banco online (sync.js)
+}
 
 function seed() {
   const p = (nome, categoria, preco, estoque, extra = {}) =>
@@ -215,7 +218,23 @@ function route() {
   R.r(arg ? decodeURIComponent(arg) : undefined);
   window.scrollTo(0, 0);
 }
-const rerender = () => route();
+// Redesenha a tela atual mantendo a posição da rolagem.
+const rerender = () => { const y = window.scrollY; route(); window.scrollTo(0, y); };
+
+// Chamado pelo sync.js quando chegam dados de outro aparelho.
+// Se a pessoa estiver digitando, espera ela sair do campo para não apagar o que digitou.
+let redesenhoPendente = false;
+const digitando = () => { const a = document.activeElement; return a && V.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+window.onRemoteChange = () => {
+  applyBrand();
+  if (!$('#modalBack').hidden || digitando()) { redesenhoPendente = true; return; }
+  rerender();
+};
+const talvezRedesenhar = () => setTimeout(() => {
+  if (redesenhoPendente && $('#modalBack').hidden && !digitando()) { redesenhoPendente = false; rerender(); }
+}, 100);
+V.addEventListener('focusout', talvezRedesenhar);
+new MutationObserver(talvezRedesenhar).observe($('#modalBack'), { attributes: true, attributeFilter: ['hidden'] });
 
 // =====================================================================
 // INÍCIO — consulta rápida de preços + resumo do dia
@@ -964,12 +983,15 @@ function viewConfig() {
       <h2>Posto</h2>
       <div class="row" style="flex-wrap:nowrap"><input id="cfgNome" type="text" value="${esc(DB.config.nome)}"><button class="btn primary" data-act="nome">Salvar</button></div>
     </div>
+    ${window.Sync && Sync.user ? `<div class="card section"><h2>Conta e sincronização</h2>
+      <p class="muted small">Conectado como <b>${esc(Sync.user.email)}</b>. Os dados ficam no banco online e aparecem em todos os aparelhos. Este aparelho guarda uma cópia para funcionar sem internet.</p>
+      <div class="row"><button class="btn" data-act="sincronizar">Sincronizar agora</button><button class="btn danger" data-act="sair">Sair deste aparelho</button></div></div>` : ''}
     ${temExemplos() ? `<div class="card section"><h2>Dados de exemplo</h2>
       <p class="muted small">O app veio com alguns produtos, filtros, carros e um cliente de exemplo para você ver como funciona. Os filtros de exemplo NÃO são aplicações reais.</p>
       <button class="btn danger" data-act="exemplos">${ic('trash')} Apagar dados de exemplo</button></div>` : ''}
     <div class="card section">
       <h2>Backup</h2>
-      <p class="muted small">Os dados ficam guardados neste aparelho. Faça backup com frequência. O arquivo de backup também serve para passar os dados para outro aparelho.</p>
+      <p class="muted small">Salva uma cópia de todos os dados num arquivo. Restaurar um backup substitui os dados atuais${window.Sync && Sync.user ? ' em todos os aparelhos' : ''}.</p>
       <div class="row">
         <button class="btn" data-act="exportar">${ic('download')} Salvar backup</button>
         <label class="btn">${ic('upload')} Restaurar backup<input id="imp" type="file" accept=".json,application/json" hidden></label>
@@ -977,7 +999,7 @@ function viewConfig() {
     </div>
     <div class="card section">
       <h2>Zona de perigo</h2>
-      <button class="btn danger" data-act="zerar">${ic('trash')} Apagar todos os dados deste aparelho</button>
+      <button class="btn danger" data-act="zerar">${ic('trash')} Apagar todos os dados${window.Sync && Sync.user ? ' (em todos os aparelhos)' : ''}</button>
     </div>
     <p class="tiny section">Posto Rossi · versão 1.0 · ${DB.produtos.length} produtos · ${DB.veiculos.length} veículos · ${DB.clientes.length} clientes</p>`;
 
@@ -1001,7 +1023,9 @@ function viewConfig() {
       DB.movimentos = DB.movimentos.filter(m => ids.has(m.clienteId));
       save(); toast('Exemplos apagados.'); rerender();
     }
-    if (act === 'zerar' && confirm('Apagar TUDO deste aparelho? Isso não pode ser desfeito.') && confirm('Tem certeza? Faça um backup antes.')) {
+    if (act === 'sair' && confirm('Sair deste aparelho? Os dados continuam no banco online.')) Sync.sair();
+    if (act === 'sincronizar') Sync.resync().then(() => toast('Sincronizado!'));
+    if (act === 'zerar' && confirm('Apagar TUDO' + (window.Sync && Sync.user ? ' de todos os aparelhos' : '') + '? Isso não pode ser desfeito.') && confirm('Tem certeza? Faça um backup antes.')) {
       DB = { config: DB.config, produtos: [], veiculos: [], atendimentos: [], clientes: [], movimentos: [] };
       save(); toast('Dados apagados.'); rerender();
     }
@@ -1015,7 +1039,8 @@ buildNav();
 applyBrand();
 $('#todayLabel').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
 window.addEventListener('hashchange', route);
-route();
+// Com banco online: pede login (se preciso), mostra a cópia local e depois sincroniza.
+if (window.Sync) Sync.start(route); else route();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});

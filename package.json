@@ -1,0 +1,30 @@
+{
+  "name": "postorossi",
+  "version": "1.0.0",
+  "description": "",
+  "main": "app.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sasukexipudem-stack/postorossi.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/sasukexipudem-stack/postorossi/issues"
+  },
+  "homepage": "https://github.com/sasukexipudem-stack/postorossi#readme",
+  "devDependencies": {
+    "supabase": "^3.6.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.1"
+  }
+}
