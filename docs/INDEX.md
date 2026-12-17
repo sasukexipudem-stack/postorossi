@@ -33,6 +33,7 @@ No banco as colunas são snake_case (`TABELAS` em sync.js); no app camelCase. Ac
 Regras:
 - Equivalência: `equivalentesDe(p)` = mesma categoria com algum código em comum (`normCod` ignora espaço/traço/barra). `montarKit` troca o filtro do carro por um equivalente com estoque se ele estiver zerado.
 - Busca de veículo (`veiculoCombina`): palavras + ano de 4 dígitos dentro de `faixaAnos(v.anos)`.
+- Listas de veículos são limitadas (há ~2.800 no banco): `#veiculos` mostra 60 com aviso; troca passo 1 mostra 40 e só busca depois que algo é digitado.
 - `registrarAtendimento` baixa estoque e, se pagamento = "A prazo", cria nota para o cliente.
 - `excluirAtendimento` devolve estoque e apaga a nota ligada.
 - Saldo do cliente = soma das notas − soma dos pagamentos (`saldo`).
@@ -47,6 +48,15 @@ Regras:
 `dados/` (fora do git, tem dados do posto): `estoque_posto_rossi_v3.json` (óleos e filtros lidos das fotos, com
 `aplicacao_na_caixa` útil para cadastrar veículos) e `importar_estoque_v3.sql` (ids `imp-oleo-*`/`imp-filtro-*`, reexecutável).
 Preço e estoque vieram vazios (preço 0, estoque null).
+
+Aplicações (veículos): `dados/tecfil_aplicacoes.json` vem do catálogo público catalogo.tecfil.com.br
+(`/numero-ref/{COD}?tr=REFERENCIA` converte código de outra marca → Tecfil; `/numero-ref/{COD}?pagina=N` lista
+aplicações). Script de coleta: `consultar.js` (cheerio, 1 req/s; estava no scratchpad da sessão). Gera
+`importar_veiculos_tecfil.sql` (2.819 veículos, ids `tec-*`, `conferido=false`, `fonte="Catálogo Tecfil (código X)"`,
+`obs` avisa quando o filtro do catálogo foi trocado pelo equivalente em estoque; também grava o código Tecfil em
+`produtos.equivalentes`) e `revisao_veiculos_tecfil.csv` (planilha para o usuário). Gravado em 17/12/2026.
+Sem correspondência no catálogo: Mann MULTI 3/4-D, Hengst E611H D122, Japanparts FO599S, Fil ZP 05/4 F, Tecfil L411.
+Catálogo não informa óleo nem litros.
 
 ## Publicação
 Repositório `sasukexipudem-stack/postorossi` (público), GitHub Pages da branch `main`:

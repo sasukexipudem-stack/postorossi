@@ -382,6 +382,10 @@ function trocaPasso1() {
   const busca = $('#busca'), lista = $('#lista'), placa = $('#placa'), info = $('#placaInfo');
   const desenhar = () => {
     const termos = norm(busca.value).trim().split(/\s+/).filter(Boolean);
+    if (!termos.length && DB.veiculos.length > 40) {
+      lista.innerHTML = empty('car', `Digite o modelo e o ano do carro para buscar entre ${DB.veiculos.length} veículos.`);
+      return;
+    }
     const vs = DB.veiculos.filter(v => veiculoCombina(v, termos))
       .sort((a, b) => veicNome(a).localeCompare(veicNome(b))).slice(0, 40);
     lista.innerHTML = vs.length ? vs.map(v => {
@@ -851,6 +855,7 @@ function viewVeiculos() {
   const t = norm(veicBusca).trim().split(/\s+/).filter(Boolean);
   const lista = DB.veiculos.filter(v => veiculoCombina(v, t))
     .sort((a, b) => veicNome(a).localeCompare(veicNome(b)));
+  const MAX_VEIC = 60, mostrados = lista.slice(0, MAX_VEIC);
   V.innerHTML = `
     <div class="notice info">Cadastre aqui cada modelo de carro com o filtro e o óleo que ele usa. Na tela de <a href="#troca">Troca de óleo</a>, ao escolher o carro, o app já monta tudo que vai ser usado.</div>
     <div class="card section">
@@ -858,7 +863,8 @@ function viewVeiculos() {
         <input id="vq" type="search" placeholder="Buscar marca, modelo, motor, ano…" value="${esc(veicBusca)}">
         <button class="btn primary" data-act="novo">${ic('plus')} Veículo</button>
       </div>
-      <div class="list section">${lista.map(v => {
+      ${lista.length > MAX_VEIC ? `<p class="muted section">Mostrando ${MAX_VEIC} de ${lista.length} veículos. Digite modelo, motor ou ano para achar o carro (ex.: <b>corolla 2015</b>).</p>` : ''}
+      <div class="list section">${mostrados.map(v => {
         const fo = prod(v.filtroOleo), ol = prod(v.oleo), fa = prod(v.filtroAr);
         return `<div class="item click" data-edit="${v.id}">
           <div class="avatar">${esc(initials(v.marca))}</div>
