@@ -8,13 +8,21 @@ lavagem, notas a prazo e relatório do dia. Sem build: HTML + CSS + JS puro.
 |---|---|
 | `index.html` | Casca: sidebar (PC), barra inferior (celular), modal, toast |
 | `styles.css` | Visual todo. Abaixo de 860px vira layout de celular |
-| `app.js` | Toda a lógica (seções abaixo) |
+| `app.js` | Toda a lógica das telas (seções abaixo) |
+| `sync.js` | Login e sincronização com o Supabase (diff DB × snap, Realtime) |
+| `config.js` | URL e chave publicável do Supabase (url vazio = só local) |
+| `vendor/supabase-2.120.1.js` | supabase-js fixado (copiado de node_modules) |
+| `supabase/` | config.jsonc (Auth) e migrations — `npx supabase db push --remote` |
 | `sw.js` | Service worker: funciona sem internet (rede primeiro, cache reserva) |
 | `manifest.json`, `icons/` | Instalação como app |
 | `Abrir Posto Rossi.bat` | Abre no PC (servidor local na porta 8765 se tiver Python) |
 
 ## Dados (`app.js` → "Banco de dados")
-Tudo em `localStorage` chave `postorossi:v1`, objeto `DB`:
+Objeto `DB` em memória, copiado em `localStorage` (`postorossi:v1`). Com Supabase ativo, `save()` chama
+`Sync.schedule()`: envia só o que difere do `snap` (`postorossi:snap`, última versão confirmada pelo servidor).
+No banco as colunas são snake_case (`TABELAS` em sync.js); no app camelCase. Acesso: só `authenticated`
+(cadastro público desligado; login único do posto criado no painel). Sair apaga a cópia local.
+
 - `produtos` {id, nome, categoria, marca, codigo, preco, estoque (null = não controla), unidade}
 - `veiculos` {id, marca, modelo, motor, anos, filtroOleo, oleo, litros, filtroAr, filtroComb, obs} — ids de produtos
 - `atendimentos` {id, tipo 'troca'|'lavagem', data, hora, placa, veiculoId, veiculoNome, km, clienteNome, clienteId, pagamento, itens[{produtoId,nome,qtd,preco}], total, status (lavagem)}
@@ -37,6 +45,9 @@ Regras:
 Repositório `sasukexipudem-stack/postorossi` (público), GitHub Pages da branch `main`:
 https://sasukexipudem-stack.github.io/postorossi/ — todo `git push` atualiza o site em ~1 min.
 
-## Limitação atual / próximo passo
-Cada aparelho tem seus próprios dados. Para PC e celulares verem os mesmos dados:
-hospedar (ex.: Netlify/GitHub Pages) + banco online (ex.: Supabase) trocando `load`/`save`.
+## Supabase
+Projeto `drugfzxujelkgmeytyqz`. Tabelas: config, produtos, veiculos, clientes, atendimentos, movimentos
+(+ `todos` de teste). Todas no Realtime. Mudança de schema: `npx supabase migration new <nome>` → editar →
+`npx supabase db push --remote --dry-run` → `--yes`. Auth: `supabase/config.jsonc` → `npx supabase config push`.
+
+Depende de: `sync.js` usa `DB`, `KEY` de app.js; app.js chama `Sync.start(route)` e expõe `window.onRemoteChange`.

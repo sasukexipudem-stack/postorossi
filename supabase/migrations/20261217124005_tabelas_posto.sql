@@ -107,10 +107,10 @@ begin
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon', t);
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
-    execute format('create policy %L on public.%I for select to authenticated using (true)', 'Equipe do posto le', t);
-    execute format('create policy %L on public.%I for insert to authenticated with check (true)', 'Equipe do posto cria', t);
-    execute format('create policy %L on public.%I for update to authenticated using (true) with check (true)', 'Equipe do posto altera', t);
-    execute format('create policy %L on public.%I for delete to authenticated using (true)', 'Equipe do posto apaga', t);
+    execute format('create policy %I on public.%I for select to authenticated using (true)', 'Equipe do posto le', t);
+    execute format('create policy %I on public.%I for insert to authenticated with check (true)', 'Equipe do posto cria', t);
+    execute format('create policy %I on public.%I for update to authenticated using (true) with check (true)', 'Equipe do posto altera', t);
+    execute format('create policy %I on public.%I for delete to authenticated using (true)', 'Equipe do posto apaga', t);
     execute format('alter publication supabase_realtime add table public.%I', t);
   end loop;
 end;
