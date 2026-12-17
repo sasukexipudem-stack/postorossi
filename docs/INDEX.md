@@ -33,6 +33,10 @@ Regras:
 `#lavagem` (registro + quadro de status) · `#notas` e `#notas/<id>` · `#produtos` · `#veiculos` ·
 `#relatorio` (copiar texto, CSV, imprimir) · `#config` (backup JSON, exemplos) · `#mais` (menu do celular).
 
+## Publicação
+Repositório `sasukexipudem-stack/postorossi` (público), GitHub Pages da branch `main`:
+https://sasukexipudem-stack.github.io/postorossi/ — todo `git push` atualiza o site em ~1 min.
+
 ## Limitação atual / próximo passo
 Cada aparelho tem seus próprios dados. Para PC e celulares verem os mesmos dados:
 hospedar (ex.: Netlify/GitHub Pages) + banco online (ex.: Supabase) trocando `load`/`save`.
